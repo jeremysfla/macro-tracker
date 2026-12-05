@@ -75,6 +75,11 @@ const GARMIN_TYPE_WORDS = [[/run/, 'run'], [/cycling|biking|ride/, 'ride'], [/sw
 
 function garminIsSource() { return !!getStorage('garminSource', false); }
 
+// Did Garmin record any activity on this date (YYYY-MM-DD)?
+function garminWorkedOutOn(key) {
+  return garminIsSource() && (getStorage('garminActiveDates', []) || []).includes(key);
+}
+
 function _garminTodayActs() {
   const g = getStorage('garminToday', null);
   return g && g.date === todayKey() ? (g.activities || []) : [];
@@ -114,6 +119,7 @@ async function refreshGarminToday() {
   const today = todayKey();
   const acts = (d.activities || []).filter(a => a.date === today);
   setStorage('garminToday', { date: today, activities: acts, fetched: Date.now() });
+  setStorage('garminActiveDates', d.active_dates || []);   // any Garmin activity counts as a workout day
 
   // Net workout burn per day (gross minus the resting calories Garmin reports for
   // the same minutes) for the weekly balance and history. Garmin overwrites what
@@ -137,6 +143,8 @@ async function refreshGarminToday() {
     renderGarminCard(Math.round(sum('calories')), sum('distance_m'), sum('duration_s'), acts.length);
     renderShoeSyncCard();
     renderWeeklyBalance();
+    renderStreakCard();
+    updateCheckinSummaryCard();
     // Ask which shoes once per run, unless today's run is already logged
     if (run.count > 0 && run.meters > 0 && !getShoeRuns().some(r => r.date === today)) {
       onRunSynced({ date: today, miles: run.meters / 1609.34, duration: run.seconds, calories: Math.round(run.calories), activityId: run.activityId });

@@ -1,6 +1,6 @@
 
 
-const BUILD_ID = 'garminsource-2026-12-05-1';
+const BUILD_ID = 'garminstreak-2026-12-05-2';
 const _SO = (schema) => ({ format: { type: 'json_schema', schema } });
 const SCHEMA_VOICE = { type:'object', additionalProperties:false, required:['entries'], properties:{
   entries:{ type:'array', items:{ type:'object', additionalProperties:false,
@@ -2719,6 +2719,7 @@ function renderStreakCard() {
   const moodLog = getMoodLog();
   function hasActivityOn(key) {
     if (moodLog[key]?.workedOut === true) return true;
+    if (typeof garminWorkedOutOn === 'function' && garminWorkedOutOn(key)) return true;   // any Garmin activity
     const hasLift = Object.keys(liftLog).some(k => k.startsWith(key));
     const hasRun  = shoeRuns.some(r => r.date === key);
     return hasLift || hasRun;
@@ -2758,7 +2759,7 @@ function renderStreakCard() {
     const isFuture = d > now;
     const hasLift  = Object.keys(liftLog).some(k => k.startsWith(key));
     const hasRun   = shoeRuns.some(r => r.date === key);
-    const done     = hasLift || hasRun;
+    const done     = hasActivityOn(key);   // check-in YES, Garmin activity, lift or logged run
     // For lift days: check lift; for run days: check runs
     const isWorkout = !isRest;
     return { type: s.type, day: s.day, done, isFuture, isRest, isWorkout, hasLift, hasRun };
@@ -11975,7 +11976,9 @@ function updateCheckinSummaryCard() {
     const mEmoji = today.mood   ? MOOD_EMOJIS_MAP[today.mood-1]     : '😐';
     const summaryEl = document.getElementById('moodSummaryText');
     const energyEl  = document.getElementById('moodSummaryEnergy');
-    const wk = today.workedOut === true ? ' · 💪 Worked out' : today.workedOut === false ? ' · 😴 Rest day' : ' · 💪 tap Edit to log workout';
+    // A Garmin activity today counts as a workout without asking
+    const garminDid = typeof garminWorkedOutOn === 'function' && garminWorkedOutOn(key);
+    const wk = (today.workedOut === true || garminDid) ? ' · 💪 Worked out' : today.workedOut === false ? ' · 😴 Rest day' : ' · 💪 tap Edit to log workout';
     if (summaryEl) summaryEl.textContent = `Energy ${eEmoji} ${today.energy || '–'}/5 · Mood ${mEmoji} ${today.mood || '–'}/5${wk}`;
     if (energyEl)  energyEl.textContent  = eEmoji;
     card.style.display = 'block';

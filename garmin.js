@@ -360,7 +360,10 @@ export async function handleGarmin(req, env, ctx, user, u, hooks = {}) {
       ]);
       // "syncing" = a successful pull within the last day; the app then treats Garmin as the source of truth
       const syncing = !!state?.last_ok_at && Date.now() - state.last_ok_at < 24 * 60 * 60 * 1000;
-      return json({ ok: true, date: end, syncing, last_ok_at: state?.last_ok_at || null, daily: daily.results || [], activities: acts.results || [] });
+      // Every date with a recorded activity in the last 90 days — drives the workout streak
+      const days = await env.DB.prepare("SELECT DISTINCT date FROM garmin_activity WHERE user_id = ? AND date >= ? ORDER BY date").bind(user.id, addDays(end, -90)).all();
+      return json({ ok: true, date: end, syncing, last_ok_at: state?.last_ok_at || null, daily: daily.results || [], activities: acts.results || [],
+        active_dates: (days.results || []).map(r => r.date) });
     }
 
     // Diagnostic: fetch one allow-listed Personal API path as-is
