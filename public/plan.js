@@ -67,7 +67,87 @@ async function refreshGoalPlan() {
   renderGoalPlanBanner();
 }
 
+// ── Garmin as the source of truth for activity ──────────────────────────
+// Once Garmin is syncing, today's activity card, the shoe prompt and the daily
+// burn history all come from Garmin (every activity type), not TrainingPeaks.
+const GARMIN_RUN_TYPES = /run/;          // running, trail_running, treadmill_running, track_running…
+const GARMIN_TYPE_WORDS = [[/run/, 'run'], [/cycling|biking|ride/, 'ride'], [/swim/, 'swim'], [/walk|hik/, 'walk'], [/strength|training|cardio|hiit/, 'workout']];
+
+function garminIsSource() { return !!getStorage('garminSource', false); }
+
+function _garminTodayActs() {
+  const g = getStorage('garminToday', null);
+  return g && g.date === todayKey() ? (g.activities || []) : [];
+}
+
+// Today's running only — what shoe mileage is based on
+function garminRunToday() {
+  const runs = _garminTodayActs().filter(a => GARMIN_RUN_TYPES.test(a.type || ''));
+  return {
+    meters: runs.reduce((s, a) => s + (a.distance_m || 0), 0),
+    seconds: runs.reduce((s, a) => s + (a.duration_s || 0), 0),
+    calories: runs.reduce((s, a) => s + (a.calories || 0), 0),
+    activityId: runs.length ? 'garmin-' + runs[0].activity_id : null,
+    count: runs.length,
+  };
+}
+
+function garminTodayTitle() {
+  const acts = _garminTodayActs();
+  if (!acts.length) return 'No activities today';
+  const words = acts.map(a => (GARMIN_TYPE_WORDS.find(([re]) => re.test(a.type || '')) || [null, 'activity'])[1]);
+  const same = words.every(w => w === words[0]);
+  if (acts.length === 1) return `1 ${words[0]} today`;
+  return same ? `${acts.length} ${words[0]}s today` : `${acts.length} activities today`;
+}
+
+async function refreshGarminToday() {
+  let d;
+  try {
+    const res = await fetch('/api/garmin/today?date=' + todayKey(), { headers: authHeaders() });
+    d = await res.json();
+    if (!res.ok || !d.ok) return;
+  } catch (e) { return; }               // offline: keep the stored state
+  setStorage('garminSource', !!d.syncing);
+  if (!d.syncing) return;
+
+  const today = todayKey();
+  const acts = (d.activities || []).filter(a => a.date === today);
+  setStorage('garminToday', { date: today, activities: acts, fetched: Date.now() });
+
+  // Net workout burn per day (gross minus the resting calories Garmin reports for
+  // the same minutes) for the weekly balance and history. Garmin overwrites what
+  // TrainingPeaks left for the days it covers.
+  const burnLog = getStorage('burnLog', {});
+  const netByDate = {};
+  for (const a of d.activities || []) netByDate[a.date] = (netByDate[a.date] || 0) + Math.max(0, (a.calories || 0) - (a.bmr_calories || 0));
+  for (const row of d.daily || []) {
+    const net = Math.round(netByDate[row.date] || 0);
+    if (net > 0) burnLog[row.date] = net; else delete burnLog[row.date];
+  }
+  setStorage('burnLog', burnLog);
+
+  const sum = (k) => acts.reduce((s, a) => s + (a[k] || 0), 0);
+  const run = garminRunToday();
+  // tpToday is the app's "today's run" record (shoe card, shoe assignment)
+  setStorage('tpToday', { calories: Math.round(run.calories), distance: run.meters, duration: run.seconds, fetched: Date.now(), source: 'garmin' });
+  try {
+    const card = document.getElementById('garminCard');
+    if (card) card.style.display = 'block';
+    renderGarminCard(Math.round(sum('calories')), sum('distance_m'), sum('duration_s'), acts.length);
+    renderShoeSyncCard();
+    renderWeeklyBalance();
+    // Ask which shoes once per run, unless today's run is already logged
+    if (run.count > 0 && run.meters > 0 && !getShoeRuns().some(r => r.date === today)) {
+      onRunSynced({ date: today, miles: run.meters / 1609.34, duration: run.seconds, calories: Math.round(run.calories), activityId: run.activityId });
+    }
+  } catch (e) { reportClientError('garmin_today_render', e, {}); }
+  // TrainingPeaks still supplies planned workouts for the fueling banner
+  if (getStorage('tpConnected', null) && typeof fetchTPPlanned === 'function') safeCall(fetchTPPlanned, 'fetchTPPlanned');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   renderGoalPlanBanner();
-  setTimeout(refreshGoalPlan, 2000);    // after sign-in and the first render settle
+  // after sign-in and the first render settle
+  setTimeout(() => { refreshGarminToday().then(refreshGoalPlan); }, 2000);
 });

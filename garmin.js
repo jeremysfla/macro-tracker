@@ -350,12 +350,17 @@ export async function handleGarmin(req, env, ctx, user, u, hooks = {}) {
     }
 
     if (u.pathname === "/api/garmin/today" && req.method === "GET") {
-      const end = hooks.localDate ? hooks.localDate(user) : new Date().toISOString().slice(0, 10);
+      // The phone's own date wins: the stored profile timezone can be wrong
+      const asked = u.searchParams.get("date") || "";
+      const end = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : (hooks.localDate ? hooks.localDate(user) : new Date().toISOString().slice(0, 10));
+      const state = await env.DB.prepare("SELECT last_ok_at FROM garmin_state WHERE id = 1").first().catch(() => null);
       const [daily, acts] = await Promise.all([
         env.DB.prepare("SELECT * FROM garmin_daily WHERE user_id = ? AND date >= ? ORDER BY date DESC").bind(user.id, addDays(end, -13)).all(),
         env.DB.prepare("SELECT * FROM garmin_activity WHERE user_id = ? AND date >= ? ORDER BY start_local DESC").bind(user.id, addDays(end, -13)).all(),
       ]);
-      return json({ ok: true, date: end, daily: daily.results || [], activities: acts.results || [] });
+      // "syncing" = a successful pull within the last day; the app then treats Garmin as the source of truth
+      const syncing = !!state?.last_ok_at && Date.now() - state.last_ok_at < 24 * 60 * 60 * 1000;
+      return json({ ok: true, date: end, syncing, last_ok_at: state?.last_ok_at || null, daily: daily.results || [], activities: acts.results || [] });
     }
 
     // Diagnostic: fetch one allow-listed Personal API path as-is

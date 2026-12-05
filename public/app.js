@@ -1,6 +1,6 @@
 
 
-const BUILD_ID = 'goalplan-2026-11-25-1';
+const BUILD_ID = 'garminsource-2026-12-05-1';
 const _SO = (schema) => ({ format: { type: 'json_schema', schema } });
 const SCHEMA_VOICE = { type:'object', additionalProperties:false, required:['entries'], properties:{
   entries:{ type:'array', items:{ type:'object', additionalProperties:false,
@@ -5473,7 +5473,7 @@ function updateMacroTargetsRow() {
     } else if (deficit > 0) {
       tipTime = ' · ~' + (Math.round(((cw-gw)*3500)/(deficit*7)*10)/10) + ' wks at this deficit';
     }
-        el('macroTipBox').innerHTML = '💡 <span style="color:#4ade80">' + src2 + '.</span> Goal: ' + cw + ' → ' + gw + ' lbs' + tipTime + '. TrainingPeaks auto-adds carbs &amp; cals on run days.'
+        el('macroTipBox').innerHTML = '💡 <span style="color:#4ade80">' + src2 + '.</span> Goal: ' + cw + ' → ' + gw + ' lbs' + tipTime + ((typeof garminIsSource === 'function' && garminIsSource()) ? '. Garmin workouts add calories &amp; carbs on top.' : '. TrainingPeaks auto-adds carbs &amp; cals on run days.')
   }
 }
 
@@ -5624,10 +5624,13 @@ function renderGarminCard(calories, distance, duration, count) {
   const miles = (distance / 1609.34).toFixed(1);
   const mins  = Math.round(duration / 60);
   const hrs   = mins >= 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
-  const srcLabel = 'TrainingPeaks';
-  const srcEmoji = '⛰️';
+  // Garmin is the source of truth once it is syncing (plan.js); TrainingPeaks is the fallback
+  const fromGarmin = typeof garminIsSource === 'function' && garminIsSource();
+  const srcLabel = fromGarmin ? 'Garmin' : 'TrainingPeaks';
+  const srcEmoji = fromGarmin ? '⌚' : '⛰️';
+  const garminTitle = fromGarmin ? garminTodayTitle() : null;
 
-  document.getElementById('garminActivityTitle').textContent = count > 0 ? `${count} run${count>1?'s':''} today` : 'No runs today';
+  document.getElementById('garminActivityTitle').textContent = garminTitle || (count > 0 ? `${count} run${count>1?'s':''} today` : 'No runs today');
   document.getElementById('garminActivitySub').textContent   = count > 0
     ? `${srcEmoji} Synced from ${srcLabel}`
     : `${srcEmoji} ${srcLabel} · Rest day — standard macros apply`;
@@ -5644,7 +5647,9 @@ function renderGarminCard(calories, distance, duration, count) {
   // Show shoe row if there's a run and at least one active shoe
   const shoeRow = document.getElementById('todayShoeRow');
   if (shoeRow) {
-    const hasRun    = parseFloat(miles) > 0;
+    // Shoes only apply to runs: with Garmin the card can also hold rides and other activities
+    const runMiles  = fromGarmin ? (garminRunToday().meters / 1609.34).toFixed(1) : miles;
+    const hasRun    = parseFloat(runMiles) > 0;
     const hasShoes  = getShoes().filter(s => s.status === 'active').length > 0;
     if (hasRun && hasShoes) {
       shoeRow.style.display = 'flex';
@@ -5656,7 +5661,7 @@ function renderGarminCard(calories, distance, duration, count) {
         labelEl.textContent = `👟 ${shoe?.name || 'Shoes'} · ${todayRun.miles.toFixed(2)} mi logged`;
         if (assignBtn) assignBtn.style.display = 'none';
       } else {
-        labelEl.textContent = `👟 Which shoes did you wear? (${miles} mi)`;
+        labelEl.textContent = `👟 Which shoes did you wear? (${runMiles} mi)`;
         if (assignBtn) assignBtn.style.display = '';
       }
     } else {
@@ -5667,7 +5672,7 @@ function renderGarminCard(calories, distance, duration, count) {
 
 function openTodayShoeAssign() {
   const cached = getStorage('tpToday', null);
-  if (!cached || !cached.distance) { showToast('⚠️ No run data — sync TrainingPeaks first'); return; }
+  if (!cached || !cached.distance) { showToast('⚠️ No run synced yet today'); return; }
   promptShoeAssignment({
     date:       todayKey(),
     miles:      cached.distance / 1609.34,
@@ -5770,6 +5775,12 @@ async function connectTrainingPeaks() {
 }
 
 async function fetchTPToday() {
+  // Garmin is the source of truth for today's activity; TrainingPeaks only
+  // supplies planned workouts (fueling) and training load from here on
+  if (typeof garminIsSource === 'function' && garminIsSource()) {
+    safeCall(refreshGarminToday, 'refreshGarminToday');   // also refreshes planned-workout fueling
+    return;
+  }
   if (!getStorage('tpConnected', null)) return;
 
   document.getElementById('garminCard').style.display = 'block';
@@ -5819,14 +5830,14 @@ async function fetchTPToday() {
     if (typeof goalPlanActive === 'function' && goalPlanActive()) safeCall(refreshGoalPlan, 'refreshGoalPlan');
     else if (getStorage('tpAutoAdjust', true)) adjustMacrosForBurn(netBurn);
     setStorage('tpToday', { calories: data.calories, distance: data.distance, duration: data.duration, fetched: Date.now() });
-    renderShoeStravaCard();
+    renderShoeSyncCard();
     // Items 3+4: server recomputes load in the background; refresh planned fueling now
     setStorage('trainingLoadCache', null);
     safeCall(fetchTPPlanned, 'fetchTPPlanned');
 
     // Prompt shoe assignment after run syncs
     if (data.count > 0 && data.distance > 0) {
-      onStravaRunSynced({
+      onRunSynced({
         date:       todayKey(),
         miles:      data.distance / 1609.34,
         duration:   data.duration,
@@ -6096,7 +6107,7 @@ function renderRings(overrideMacros) {
   if (tFat) tFat.textContent  = targets.fat + 'g';
   if (tSrc) {
     if (garminAdj || overrideMacros) {
-      tSrc.textContent = '⛰️ TrainingPeaks';
+      tSrc.textContent = (typeof garminIsSource === 'function' && garminIsSource()) ? '⌚ Garmin' : '⛰️ TrainingPeaks';
       tSrc.style.color = '#1064a3';
     } else if (adaptive) {
       tSrc.textContent = '🧠 Adaptive';
@@ -7712,23 +7723,23 @@ function formatPace(minPerMile) {
   return `${m}:${String(s).padStart(2,'0')}/mi`;
 }
 
-function renderShoeStravaCard() {
-  const card = document.getElementById('shoeStravaCard');
+function renderShoeSyncCard() {
+  const card = document.getElementById('shoeSyncCard');
   if (!card) return;
-  const cached = getStorage('tpToday', null);
-  const isTP   = !!getStorage('tpConnected', null);
-  if (!cached || !isTP) { card.style.display = 'none'; return; }
+  const cached = getStorage('tpToday', null);   // today's run totals, whichever source filled them
+  const fromGarmin = typeof garminIsSource === 'function' && garminIsSource();
+  if (!cached || !(fromGarmin || getStorage('tpConnected', null))) { card.style.display = 'none'; return; }
 
   const miles  = ((cached.distance || 0) / 1609.34).toFixed(2);
-  const source = '⛰️ Synced from TrainingPeaks';
+  const source = fromGarmin ? '⌚ Synced from Garmin' : '⛰️ Synced from TrainingPeaks';
 
-  document.getElementById('shoeStravaMiles').textContent = parseFloat(miles) > 0 ? `${miles} mi` : '0 mi';
-  document.getElementById('shoeStravaSub').textContent   = source;
+  document.getElementById('shoeSyncMiles').textContent = parseFloat(miles) > 0 ? `${miles} mi` : '0 mi';
+  document.getElementById('shoeSyncSub').textContent   = source;
   card.style.display = 'flex';
 }
 
 function renderShoePage() {
-  renderShoeStravaCard();
+  renderShoeSyncCard();
   const shoes  = getShoes();
   const runs   = getShoeRuns();
   const listEl  = document.getElementById('shoeList');
@@ -8379,7 +8390,7 @@ function editShoeMileage(shoeId, currentMiles) {
   showToast(`✅ Mileage updated to ${newTotal.toFixed(1)} mi`);
 }
 
-function onStravaRunSynced(runData) {
+function onRunSynced(runData) {
   if (!getShoes().filter(s=>s.status==='active').length) return;
   const existing = getShoeRuns().find(r=>r.activityId && r.activityId===runData.activityId);
   if (existing) return;
@@ -10210,7 +10221,7 @@ document.addEventListener('visibilitychange', () => {
     // Re-check TrainingPeaks on resume — catches runs finished while app was in background
     try {
       const tpConn = getStorage('tpConnected', null);
-      if (tpConn) {
+      if (tpConn || (typeof garminIsSource === 'function' && garminIsSource())) {
         const sc = getStorage('tpToday', null);
         const age = sc ? Date.now() - sc.fetched : Infinity;
         const stale = !sc || (sc.distance > 0 ? age > 30*60*1000 : age > 5*60*1000);
@@ -10255,7 +10266,8 @@ document.addEventListener('visibilitychange', () => {
     return age < 5 * 60 * 1000;
   }
 
-  if (tpConn) {
+  // With Garmin as the source, plan.js loads today's activity itself
+  if (tpConn && !(typeof garminIsSource === 'function' && garminIsSource())) {
     document.getElementById('garminCard').style.display = 'block';
     const cached = getStorage('tpToday', null);
     if (shouldUseCached(cached)) {

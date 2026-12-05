@@ -99,7 +99,7 @@ __name(getSessionUser, "getSessionUser");
 
 // Client build shipped with this worker — /api/version lets stale bundles
 // detect themselves and self-heal (bump alongside BUILD_ID in app.js)
-const EXPECTED_CLIENT_BUILD = "goalplan-2026-11-25-1";
+const EXPECTED_CLIENT_BUILD = "garminsource-2026-12-05-1";
 
 // Bump when D1 schema changes; surfaced via /api/status (authed) to tell what's live.
 const SCHEMA_VERSION = 10;
