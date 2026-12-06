@@ -1592,6 +1592,12 @@ PROMISE ERROR:
 
           <!-- Quick prompts - horizontal scroll, compact -->
           <div style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch">
+            <button onclick="coachQuickPrompt('analysis')"
+              style="white-space:nowrap;background:#0f172a;border:1px solid #14532d;color:#4ade80;border-radius:16px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0">📈 90-Day Analysis</button>
+            <button onclick="coachQuickPrompt('form')"
+              style="white-space:nowrap;background:#0f172a;border:1px solid #1e3a5f;color:#60a5fa;border-radius:16px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0">🏃 Run Form</button>
+            <button onclick="coachQuickPrompt('cycling')"
+              style="white-space:nowrap;background:#0f172a;border:1px solid #1e3a5f;color:#60a5fa;border-radius:16px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0">🚴 Cycling</button>
             <button onclick="claudeQuickPrompt('What should I eat to hit my remaining macros today?')"
               style="white-space:nowrap;background:#0f172a;border:1px solid #1e3a5f;color:#60a5fa;border-radius:16px;padding:5px 11px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;flex-shrink:0">🥗 Meals</button>
             <button onclick="claudeQuickPrompt('Analyze my nutrition this week and give me insights.')"
@@ -1640,9 +1646,10 @@ PROMISE ERROR:
   <button class="tab-btn" onclick="switchTab('claude',this)"><span class="tab-icon">🤖</span>AI</button>
 </div>
 
-<script src="/app.js?v=garminstreak2" defer></script>
-<script src="/body.js?v=garminstreak2" defer></script>
-<script src="/plan.js?v=garminstreak2" defer></script>
+<script src="/app.js?v=coach1" defer></script>
+<script src="/body.js?v=coach1" defer></script>
+<script src="/plan.js?v=coach1" defer></script>
+<script src="/coach.js?v=coach1" defer></script>
 <!-- Recipe Builder Modal -->
 <div class="modal-overlay" id="newRecipeModal">
   <div class="modal-sheet">

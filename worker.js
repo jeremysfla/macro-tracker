@@ -11,14 +11,20 @@ const ALLOWED_EMAILS = new Set(['jeremy@dronenerds.com']);
 
 const CLAUDE_ALLOWED_MODELS = new Set([
   'claude-haiku-4-5-20251001',
-  'claude-opus-5',     // current generation (2026)
-  'claude-sonnet-5',   // current generation (2026) — cheaper than sonnet-4-6
+  'claude-opus-5-5',   // current Opus — the AI coach chat
+  'claude-sonnet-5-5',
+  'claude-haiku-5-5',
+  'claude-opus-5',     // previous generation, still used by other features
+  'claude-sonnet-5',
   'claude-sonnet-4-5-20250929',  // older bundles cached on devices still request these
   'claude-sonnet-4-6',
   'claude-opus-4-6',
   'claude-opus-4-7',
 ]);
 const CLAUDE_MAX_TOKENS_CAP = 8192;  // bloodwork parsing legitimately needs 8k out
+const CLAUDE_STREAM_MAX_TOKENS_CAP = 32000;
+// Models whose safety classifiers can decline a request: opt into server-side fallbacks
+const CLAUDE_FALLBACK_MODELS = new Set(['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
 
 // ── Session helpers ─────────────────────────────────────────────────────
 function generateSessionToken() {
@@ -99,7 +105,7 @@ __name(getSessionUser, "getSessionUser");
 
 // Client build shipped with this worker — /api/version lets stale bundles
 // detect themselves and self-heal (bump alongside BUILD_ID in app.js)
-const EXPECTED_CLIENT_BUILD = "garminstreak-2026-12-05-2";
+const EXPECTED_CLIENT_BUILD = "coach-2026-12-06-1";
 
 // Bump when D1 schema changes; surfaced via /api/status (authed) to tell what's live.
 const SCHEMA_VERSION = 10;
@@ -1042,11 +1048,13 @@ Rules: urgent_emails max 3, skip promos/newsletters; health_note use actual numb
         if (!b || typeof b !== "object" || !CLAUDE_ALLOWED_MODELS.has(b.model)) {
           return new Response(JSON.stringify({ error: { message: "model not allowed" } }), { status: 400, headers: CORS });
         }
-        b.max_tokens = Math.min(Number(b.max_tokens) || 1024, CLAUDE_MAX_TOKENS_CAP);
+        // Streaming has no request-timeout pressure, and the model's thinking counts
+        // against max_tokens, so the coach chat gets a higher ceiling than the JSON routes
+        b.max_tokens = Math.min(Number(b.max_tokens) || 1024, CLAUDE_STREAM_MAX_TOKENS_CAP);
         b.stream = true;
         delete b.metadata;
         const h = { "content-type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": env.ANTHROPIC_KEY };
-        if (b.model === "claude-opus-5") { h["anthropic-beta"] = "server-side-fallback-2026-07-01"; b.fallbacks = "default"; }
+        if (CLAUDE_FALLBACK_MODELS.has(b.model)) { h["anthropic-beta"] = "server-side-fallback-2026-07-01"; b.fallbacks = "default"; }
         const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: h, body: JSON.stringify(b) });
         if (!r.ok) {
           const err = await r.text();
@@ -1084,7 +1092,7 @@ Rules: urgent_emails max 3, skip promos/newsletters; health_note use actual numb
           }
         }
         const claudeHeaders = { "content-type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": env.ANTHROPIC_KEY };
-        if (b.model === "claude-opus-5") {
+        if (CLAUDE_FALLBACK_MODELS.has(b.model)) {
           claudeHeaders["anthropic-beta"] = "server-side-fallback-2026-07-01";
           b.fallbacks = "default";  // auto-reroute on safety refusals
         }
@@ -1157,7 +1165,7 @@ Rules: urgent_emails max 3, skip promos/newsletters; health_note use actual numb
         const run = (async () => {
           try {
             const jobHeaders = { "content-type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": env.ANTHROPIC_KEY };
-            if (b.model === "claude-opus-5") {
+            if (CLAUDE_FALLBACK_MODELS.has(b.model)) {
               jobHeaders["anthropic-beta"] = "server-side-fallback-2026-07-01";
               b.fallbacks = "default";
             }

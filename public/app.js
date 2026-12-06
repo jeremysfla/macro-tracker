@@ -1,6 +1,6 @@
 
 
-const BUILD_ID = 'garminstreak-2026-12-05-2';
+const BUILD_ID = 'coach-2026-12-06-1';
 const _SO = (schema) => ({ format: { type: 'json_schema', schema } });
 const SCHEMA_VOICE = { type:'object', additionalProperties:false, required:['entries'], properties:{
   entries:{ type:'array', items:{ type:'object', additionalProperties:false,
@@ -11286,11 +11286,18 @@ async function sendClaudeMessage() {
 
   document.getElementById('claudeSendBtn').disabled = true;
 
+  // The 90-day Garmin training analysis (coach.js) leads the system prompt: it
+  // changes least, so it caches across turns; the app context follows it
+  const analysisBlock = await coachAnalysisBlock().catch(() => null);
   const body = JSON.stringify({
-    model: 'claude-opus-5',
-    max_tokens: 4096,  // opus-5 thinks adaptively; thinking tokens count against this
-    // cache_control: the big app context (30d history) is cached across turns
-    system: [{ type: 'text', text: getAppContext(), cache_control: { type: 'ephemeral' } }],
+    model: COACH_MODEL,
+    max_tokens: 16000,   // thinking counts against this, so leave room for a full report
+    thinking: { type: 'adaptive', display: 'summarized' },   // summary drives the "working" line
+    output_config: { effort: coachTakeEffort() },
+    system: [
+      ...(analysisBlock ? [analysisBlock] : []),
+      { type: 'text', text: getAppContext() + coachPlanNote(), cache_control: { type: 'ephemeral' } },
+    ],
     messages: claudeHistory
   });
   try {
@@ -11309,9 +11316,12 @@ async function sendClaudeMessage() {
     const liveInner = document.querySelector('#' + liveId + ' [data-live]');
     const container = document.getElementById('claudeChatMessages');
 
+    // The model thinks before it writes; say so instead of showing an empty bubble
+    if (liveInner) liveInner.innerHTML = '<span class="coach-thinking">Analyzing your data…</span>';
+
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
-    let buffer = '', reply = '';
+    let buffer = '', reply = '', thinking = '', stopReason = null, lastPaint = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -11326,17 +11336,31 @@ async function sendClaudeMessage() {
           const ev = JSON.parse(payload);
           if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') {
             reply += ev.delta.text;
-            if (liveInner) {
-              liveInner.innerHTML = esc(reply.replace(/REMEMBER:\s*.+/gi, '')).replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff">$1</strong>').replace(/\n/g, '<br>');
+            // Repaint at most ~8 times a second: the full reply is re-rendered each time
+            if (liveInner && Date.now() - lastPaint > 120) {
+              lastPaint = Date.now();
+              liveInner.innerHTML = coachMarkdown(reply.replace(/REMEMBER:\s*.+/gi, ''));
               container.scrollTop = container.scrollHeight;
             }
+          } else if (ev.type === 'content_block_delta' && ev.delta?.type === 'thinking_delta') {
+            // Before any answer text arrives, show what the coach is working through
+            thinking += ev.delta.thinking || '';
+            if (liveInner && !reply && Date.now() - lastPaint > 400) {
+              lastPaint = Date.now();
+              const line = coachThinkingLine(thinking);
+              liveInner.innerHTML = `<span class="coach-thinking">Analyzing your data…${line ? '<br>' + esc(line) : ''}</span>`;
+            }
+          } else if (ev.type === 'message_delta' && ev.delta?.stop_reason) {
+            stopReason = ev.delta.stop_reason;
           } else if (ev.type === 'error') {
             throw new Error(ev.error?.message || 'stream error');
           }
         } catch (pe) { if (pe.message !== 'stream error') continue; else throw pe; }
       }
     }
+    if (stopReason === 'refusal' && !reply) reply = 'I can\'t help with that request.';
     if (!reply) reply = 'Sorry, I had trouble responding.';
+    if (stopReason === 'max_tokens') reply += '\n\n*This reply hit the length limit. Ask me to continue.*';
 
     claudeHistory.push({ role: 'assistant', content: reply });
     if (claudeHistory.length > CLAUDE_HISTORY_MAX) claudeHistory = claudeHistory.slice(-CLAUDE_HISTORY_MAX);
@@ -11383,19 +11407,14 @@ function appendClaudeMessage(role, text, id) {
     bubble.style.cssText = 'max-width:80%;padding:11px 15px;border-radius:18px 18px 4px 18px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;font-size:14px;line-height:1.5';
     bubble.textContent = text;
   } else {
-    // AI response - check if it has structure worth formatting
-    bubble.style.cssText = 'max-width:88%;font-size:13px;line-height:1.6;';
-    const hasStructure = (text.match(/^#{1,3}\s/m) || text.match(/^\d+[\.\)]\s/m) || text.match(/\*\*.+\*\*/)) && text.length > 200;
-    if (hasStructure) {
-      bubble.innerHTML = formatAIResponse(text);
-    } else {
-      // Simple response - styled bubble
-      const inner = document.createElement('div');
-      inner.setAttribute('data-live', '1');
-      inner.style.cssText = 'padding:11px 15px;border-radius:18px 18px 18px 4px;background:#111827;color:#e2e8f0;border:1px solid #1e293b';
-      inner.innerHTML = esc(text).replace(/\*\*(.*?)\*\*/g, '<strong style="color:#fff">$1</strong>').replace(/\n/g, '<br>');
-      bubble.appendChild(inner);
-    }
+    // Coach reply: one bubble, rendered from Markdown (coach.js) both while it
+    // streams and when it is final, so the layout never jumps between the two
+    bubble.style.cssText = 'max-width:calc(100% - 36px);min-width:0;font-size:13.5px;line-height:1.6;';
+    const inner = document.createElement('div');
+    inner.setAttribute('data-live', '1');
+    inner.className = 'coach-md';
+    inner.innerHTML = coachMarkdown(text);
+    bubble.appendChild(inner);
   }
 
   div.appendChild(bubble);

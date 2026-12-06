@@ -4,6 +4,8 @@
 // pulled. Endpoint paths follow Garmin's official sample client
 // (github.com/garmin/connect-personal-api-python).
 
+import { buildTrainingAnalysis } from "./analysis.js";
+
 const BASE = "https://personal.connectapi.garmin.com";
 const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token";
 const REFRESH_WINDOW_MS = 60 * 60 * 1000;   // re-mint when under an hour is left
@@ -89,6 +91,19 @@ function dateChunks(start, end) {
 async function tryGet(env, errors, label, path, params) {
   try { return await garminGet(env, path, params); }
   catch (e) { errors.push(`${label}: ${String(e.message).slice(0, 120)}`); return null; }
+}
+
+// Every scalar metric Garmin reports for an activity (pace, cadence, power, HR-zone
+// time, running dynamics, best splits…), minus identity, location and URL fields
+const DETAIL_SKIP = /^(owner|user|start(Latitude|Longitude)|end(Latitude|Longitude)|activityId|activityName|description|locationName|deviceId|timeZoneId|.*Url.*|.*Image.*|parent|purposeful|pr$|favorite|hasPolyline|hasImages|hasVideo|hasSplits|hasHeatMap|autoCalcCalories|elevationCorrected|atpActivity|decoDive|manualActivity|qualifyingDive)/i;
+function activityDetail(a) {
+  const out = {};
+  for (const [k, v] of Object.entries(a)) {
+    if (DETAIL_SKIP.test(k)) continue;
+    if (typeof v === "number" && Number.isFinite(v)) out[k] = Math.round(v * 1000) / 1000;
+    else if (typeof v === "string" && v.length <= 60) out[k] = v;
+  }
+  return JSON.stringify(out).slice(0, 12000);
 }
 
 export async function garminSync(env, userId, startDate, endDate) {
@@ -191,9 +206,10 @@ export async function garminSync(env, userId, startDate, endDate) {
   for (const a of acts) {
     if (!a?.activityId) continue;
     const startLocal = String(a.startTimeLocal || "");
-    stmts.push(env.DB.prepare(`INSERT INTO garmin_activity (user_id, activity_id, date, start_local, type, name, duration_s, distance_m, calories, bmr_calories, avg_hr, max_hr, training_load, aerobic_te, body_battery_delta, elevation_gain_m, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    stmts.push(env.DB.prepare(`INSERT INTO garmin_activity (user_id, activity_id, date, start_local, type, name, duration_s, distance_m, calories, bmr_calories, avg_hr, max_hr, training_load, aerobic_te, body_battery_delta, elevation_gain_m, updated_at, detail_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id, activity_id) DO UPDATE SET
+        detail_json = excluded.detail_json,
         date = excluded.date, start_local = excluded.start_local, type = excluded.type, name = excluded.name,
         duration_s = excluded.duration_s, distance_m = excluded.distance_m, calories = excluded.calories,
         bmr_calories = excluded.bmr_calories, avg_hr = excluded.avg_hr, max_hr = excluded.max_hr,
@@ -201,7 +217,7 @@ export async function garminSync(env, userId, startDate, endDate) {
         body_battery_delta = excluded.body_battery_delta, elevation_gain_m = excluded.elevation_gain_m, updated_at = excluded.updated_at`)
       .bind(userId, String(a.activityId), startLocal.slice(0, 10), startLocal, a.activityType?.typeKey || null, String(a.activityName || "").slice(0, 200),
         num(a.duration), num(a.distance), num(a.calories), num(a.bmrCalories), num(a.averageHR), num(a.maxHR),
-        num(a.activityTrainingLoad), num(a.aerobicTrainingEffect), num(a.differenceBodyBattery), num(a.elevationGain), now));
+        num(a.activityTrainingLoad), num(a.aerobicTrainingEffect), num(a.differenceBodyBattery), num(a.elevationGain), now, activityDetail(a)));
   }
   for (let i = 0; i < stmts.length; i += 40) await env.DB.batch(stmts.slice(i, i + 40));
 
@@ -311,6 +327,14 @@ export async function applyGoalPlanToProfile(env, user, today) {
 
 export async function handleGarmin(req, env, ctx, user, u, hooks = {}) {
   try {
+    // Coach-style training analysis over a look-back window (default 90 days, 30-180)
+    if (u.pathname === "/api/garmin/analysis" && req.method === "GET") {
+      const asked = u.searchParams.get("date") || "";
+      const end = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : new Date().toISOString().slice(0, 10);
+      const days = Math.min(180, Math.max(30, parseInt(u.searchParams.get("days") || "90", 10) || 90));
+      return json(await buildTrainingAnalysis(env, user, end, days));
+    }
+
     if (u.pathname === "/api/garmin/plan" && req.method === "GET") {
       const date = /^\d{4}-\d{2}-\d{2}$/.test(u.searchParams.get("date") || "") ? u.searchParams.get("date") : new Date().toISOString().slice(0, 10);
       return json(await applyGoalPlanToProfile(env, user, date));

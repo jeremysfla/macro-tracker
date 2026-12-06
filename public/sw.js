@@ -1,10 +1,10 @@
 // Macro Tracker service worker (Tier 2, item 9)
 // Shell: stale-while-revalidate · API GETs: network-first (2s) with cache
 // fallback · push: fetch pending message from server, show notification.
-const VERSION = 'v26';
+const VERSION = 'v27';
 const SHELL_CACHE = 'shell-' + VERSION;
 const API_CACHE = 'api-' + VERSION;
-const SHELL = ['/', '/app.js', '/body.js', '/plan.js', '/app.css', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
+const SHELL = ['/', '/app.js', '/body.js', '/plan.js', '/coach.js', '/app.css', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL_CACHE).then(c => c.addAll(SHELL)).catch(() => {}));

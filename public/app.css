@@ -849,3 +849,29 @@
 .plan-banner { background: var(--blue-soft); border: 1px solid var(--blue); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
 .plan-head { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
 .plan-line { font-size: 12px; line-height: 1.45; color: var(--text); opacity: 0.85; margin-top: 2px; }
+
+/* ── AI coach replies (Markdown rendered by coach.js) ── */
+.coach-md { padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: #111827; border: 1px solid #1e293b; color: #dbe3ee; overflow-wrap: anywhere; min-width: 0; }
+.coach-md > :first-child { margin-top: 0; }
+.coach-md > :last-child { margin-bottom: 0; }
+.coach-md p { margin: 0 0 10px; }
+.coach-md h2, .coach-md h3, .coach-md h4, .coach-md h5 { margin: 16px 0 6px; line-height: 1.3; color: #fff; text-wrap: balance; }
+.coach-md h2 { font-size: 16px; }
+.coach-md h3 { font-size: 14.5px; padding-top: 12px; border-top: 1px solid #1e293b; }
+.coach-md h4, .coach-md h5 { font-size: 13.5px; color: #93c5fd; }
+.coach-md strong { color: #fff; font-weight: 700; }
+.coach-md em { color: #cbd5e1; }
+.coach-md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: #0b1220; border: 1px solid #1e293b; border-radius: 5px; padding: 1px 5px; }
+.coach-md ul, .coach-md ol { margin: 0 0 10px; padding-left: 20px; }
+.coach-md li { margin: 0 0 5px; }
+.coach-md li > ul { margin: 5px 0 0; }
+.coach-md li::marker { color: #64748b; }
+.coach-md blockquote { margin: 0 0 10px; padding: 6px 12px; border-left: 3px solid #3b82f6; color: #cbd5e1; background: #0b1220; border-radius: 0 8px 8px 0; }
+.coach-md hr { border: none; border-top: 1px solid #1e293b; margin: 14px 0; }
+.coach-table { overflow-x: auto; margin: 0 0 12px; border: 1px solid #1e293b; border-radius: 10px; -webkit-overflow-scrolling: touch; }
+.coach-table table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+.coach-table th, .coach-table td { padding: 7px 9px; text-align: left; border-bottom: 1px solid #1e293b; vertical-align: top; }
+.coach-table th { background: #0b1220; color: #93c5fd; font-weight: 700; }
+.coach-table td:first-child, .coach-table th:first-child { white-space: nowrap; }
+.coach-table tr:last-child td { border-bottom: none; }
+.coach-thinking { color: #64748b; font-style: italic; }
