@@ -1641,19 +1641,20 @@ PROMISE ERROR:
     </div>
 
 <div class="tab-bar">
+  <!-- Recipes and Program are hidden at the user's request; their pages and data remain -->
   <button class="tab-btn active" onclick="switchTab('today',this)"><span class="tab-icon">🏠</span>Today</button>
-  <button class="tab-btn" onclick="switchTab('recipes',this)"><span class="tab-icon">🍽️</span>Recipes</button>
+  <button class="tab-btn home-removed" onclick="switchTab('recipes',this)"><span class="tab-icon">🍽️</span>Recipes</button>
   <button class="tab-btn" onclick="switchTab('shoes',this)"><span class="tab-icon">👟</span>Shoes</button>
-  <button class="tab-btn" onclick="switchTab('program',this)"><span class="tab-icon">📋</span>Program</button>
+  <button class="tab-btn home-removed" onclick="switchTab('program',this)"><span class="tab-icon">📋</span>Program</button>
   <button class="tab-btn" onclick="switchTab('history',this)"><span class="tab-icon">🗓️</span>History</button>
   <button class="tab-btn" onclick="switchTab('claude',this)"><span class="tab-icon">🤖</span>AI</button>
 </div>
 
-<script src="/app.js?v=weight1" defer></script>
-<script src="/body.js?v=weight1" defer></script>
-<script src="/plan.js?v=weight1" defer></script>
-<script src="/coach.js?v=weight1" defer></script>
-<script src="/weight.js?v=weight1" defer></script>
+<script src="/app.js?v=tabs1" defer></script>
+<script src="/body.js?v=tabs1" defer></script>
+<script src="/plan.js?v=tabs1" defer></script>
+<script src="/coach.js?v=tabs1" defer></script>
+<script src="/weight.js?v=tabs1" defer></script>
 <!-- Recipe Builder Modal -->
 <div class="modal-overlay" id="newRecipeModal">
   <div class="modal-sheet">

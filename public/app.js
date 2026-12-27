@@ -1,6 +1,6 @@
 
 
-const BUILD_ID = 'weight-2026-12-27-1';
+const BUILD_ID = 'tabs-2026-12-27-2';
 const _SO = (schema) => ({ format: { type: 'json_schema', schema } });
 const SCHEMA_VOICE = { type:'object', additionalProperties:false, required:['entries'], properties:{
   entries:{ type:'array', items:{ type:'object', additionalProperties:false,
