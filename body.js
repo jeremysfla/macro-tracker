@@ -137,7 +137,6 @@ async function runAnalysis(env, userId, analysisId, fromRow, toRow) {
       `date ${r.date}`, `pose ${r.pose}`,
       r.weight_lbs ? `scale weight ${r.weight_lbs} lbs` : null,
       r.scale_bf_pct ? `smart-scale body fat ${r.scale_bf_pct}%` : null,
-      r.est_bf_pct ? `earlier visual estimate ${r.est_bf_pct}%` : null,
     ].filter(Boolean).join(", ");
     const days = Math.round((new Date(toRow.date + "T12:00:00Z") - new Date(fromRow.date + "T12:00:00Z")) / 86400000);
     const result = await claudeJson(env, {
@@ -160,7 +159,7 @@ Compare BEFORE to AFTER like an honest, experienced physique coach.
 - headline: one short line summing up the change.
 - summary: 3-4 sentences. Say plainly what changed and what did not. If the photos are too close in time or too different in setup to show real change, say so rather than inventing differences.
 - changes: one entry per area you can actually see (for example midsection, chest, shoulders, arms, back, legs, posture), each marked improved, similar, regressed or unclear, with a specific observation.
-- est_bf_change_pct: your estimated change in body fat percentage points from BEFORE to AFTER (negative means leaner), or null if the photos cannot support one.
+- est_bf_change_pct: the change in smart-scale body fat between the two dates in percentage points (negative means leaner) when both readings are given, otherwise null. Do not estimate a body-fat percentage from the photos; describe what you see and let the scale supply the numbers.
 - comparability and comparability_note: how comparable the two photos are (lighting, distance, pose, clothing) and what to fix next time.
 - next_steps: 2-4 concrete training or nutrition suggestions that follow from what you see and the numbers given.
 
@@ -227,11 +226,11 @@ export async function handleBody(req, env, ctx, user, u) {
       const wl = await db.prepare("SELECT body_fat_pct FROM wellness WHERE user_id = ? AND date <= ? AND body_fat_pct IS NOT NULL ORDER BY date DESC LIMIT 1").bind(user.id, date).first();
       const landmarks = b.landmarks && typeof b.landmarks === "object" ? JSON.stringify(b.landmarks).slice(0, 4000) : null;
       const now = Date.now();
-      await db.prepare(`INSERT INTO body_photo (user_id, id, date, pose, r2_key, thumb_key, width, height, weight_lbs, scale_bf_pct, landmarks_json, created_at, est_started_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      await db.prepare(`INSERT INTO body_photo (user_id, id, date, pose, r2_key, thumb_key, width, height, weight_lbs, scale_bf_pct, landmarks_json, created_at, est_started_at, est_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'skipped')`)
         .bind(user.id, id, date, pose, key, thumbKey, Number(b.width) || null, Number(b.height) || null,
           w?.weight_lbs ?? null, wl?.body_fat_pct ?? null, landmarks, now, now).run();
-      if (env.ANTHROPIC_KEY && ctx?.waitUntil) ctx.waitUntil(runEstimate(env, user.id, id, b.image));
+      // No AI body-fat estimate on upload: the user goes by the scale reading stored above
       return json({ ok: true, id });
     }
 

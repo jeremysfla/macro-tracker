@@ -1650,11 +1650,11 @@ PROMISE ERROR:
   <button class="tab-btn" onclick="switchTab('claude',this)"><span class="tab-icon">🤖</span>AI</button>
 </div>
 
-<script src="/app.js?v=tabs1" defer></script>
-<script src="/body.js?v=tabs1" defer></script>
-<script src="/plan.js?v=tabs1" defer></script>
-<script src="/coach.js?v=tabs1" defer></script>
-<script src="/weight.js?v=tabs1" defer></script>
+<script src="/app.js?v=scale1" defer></script>
+<script src="/body.js?v=scale1" defer></script>
+<script src="/plan.js?v=scale1" defer></script>
+<script src="/coach.js?v=scale1" defer></script>
+<script src="/weight.js?v=scale1" defer></script>
 <!-- Recipe Builder Modal -->
 <div class="modal-overlay" id="newRecipeModal">
   <div class="modal-sheet">
@@ -1845,8 +1845,8 @@ PROMISE ERROR:
       <!-- Garmin already sent these (Tier 1.5B) -->
       <div id="wmWellnessContext" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:16px;font-size:12px;color:var(--text2);line-height:1.7"></div>
 
-      <!-- Energy row -->
-      <div class="wm-mood-row">
+      <!-- Energy row (removed at the user's request; markup kept for the check-in code) -->
+      <div class="wm-mood-row home-removed">
         <div class="wm-mood-label">⚡ Energy</div>
         <div class="wm-btns" id="wmEnergyBtns">
           <button onclick="wmSetMood('energy',1)" data-val="1" class="mood-btn" title="Exhausted">😴</button>
@@ -1857,8 +1857,8 @@ PROMISE ERROR:
         </div>
       </div>
 
-      <!-- Mood row -->
-      <div class="wm-mood-row">
+      <!-- Mood row (removed at the user's request) -->
+      <div class="wm-mood-row home-removed">
         <div class="wm-mood-label">😊 Mood</div>
         <div class="wm-btns" id="wmMoodBtns">
           <button onclick="wmSetMood('mood',1)" data-val="1" class="mood-btn" title="Rough">😣</button>

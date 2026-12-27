@@ -1,6 +1,6 @@
 
 
-const BUILD_ID = 'tabs-2026-12-27-2';
+const BUILD_ID = 'scale-2026-12-27-3';
 const _SO = (schema) => ({ format: { type: 'json_schema', schema } });
 const SCHEMA_VOICE = { type:'object', additionalProperties:false, required:['entries'], properties:{
   entries:{ type:'array', items:{ type:'object', additionalProperties:false,
@@ -12001,16 +12001,15 @@ function updateCheckinSummaryCard() {
   const log = getMoodLog();
   const today = log[key] || {};
 
-  if (today.energy || today.mood) {
-    const eEmoji = today.energy ? ENERGY_EMOJIS_MAP[today.energy-1] : '⚡';
-    const mEmoji = today.mood   ? MOOD_EMOJIS_MAP[today.mood-1]     : '😐';
+  // The check-in is the workout question and a note; the mood and energy scales
+  // were removed at the user's request. A Garmin activity counts without asking.
+  const garminDid = typeof garminWorkedOutOn === 'function' && garminWorkedOutOn(key);
+  if (today.workedOut != null || garminDid || today.note || today.notes) {
+    const worked = today.workedOut === true || garminDid;
     const summaryEl = document.getElementById('moodSummaryText');
     const energyEl  = document.getElementById('moodSummaryEnergy');
-    // A Garmin activity today counts as a workout without asking
-    const garminDid = typeof garminWorkedOutOn === 'function' && garminWorkedOutOn(key);
-    const wk = (today.workedOut === true || garminDid) ? ' · 💪 Worked out' : today.workedOut === false ? ' · 😴 Rest day' : ' · 💪 tap Edit to log workout';
-    if (summaryEl) summaryEl.textContent = `Energy ${eEmoji} ${today.energy || '–'}/5 · Mood ${mEmoji} ${today.mood || '–'}/5${wk}`;
-    if (energyEl)  energyEl.textContent  = eEmoji;
+    if (summaryEl) summaryEl.textContent = worked ? 'Worked out today' : today.workedOut === false ? 'Rest day' : 'Tap Edit to log a workout';
+    if (energyEl)  energyEl.textContent  = worked ? '💪' : today.workedOut === false ? '😴' : '💜';
     card.style.display = 'block';
   } else {
     // Skipped — show minimal card

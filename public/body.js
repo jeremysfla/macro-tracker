@@ -1,6 +1,6 @@
 // Body progress photos — History → Body tab.
-// Photos are stored in the cloud (never in localStorage). Each photo gets an AI
-// body-fat estimate; any two can be compared with a before/after slider that
+// Photos are stored in the cloud (never in localStorage). Each photo carries the
+// scale weight and body fat for its date; any two can be compared with a before/after slider that
 // auto-aligns them from on-device pose landmarks, and analysed by the AI coach.
 // Uses globals from app.js: authHeaders, showToast, dateToKey, nowEST, esc, reportClientError.
 
@@ -61,7 +61,7 @@ async function _bodyLoad() {
 
 function _bodySchedulePoll() {
   clearTimeout(_body.pollTimer);
-  const waiting = _body.photos.some(p => p.est_status === 'pending') || _body.analysis?.status === 'running';
+  const waiting = _body.analysis?.status === 'running';
   if (!waiting) return;
   _body.pollTimer = setTimeout(async () => {
     if (!_bodyVisible()) return;       // resumes when the tab is opened again
@@ -118,7 +118,7 @@ function renderBodyHomeCard() {
   }
   const last = _body.photos[_body.photos.length - 1];
   const lastLine = !_body.loaded ? ''
-    : last ? `Last photo ${esc(_bodyFmtDate(last.date))}${last.est_bf_pct != null ? ' · ' + last.est_bf_pct + '% AI body fat' : (last.est_status === 'pending' ? ' · estimating…' : '')}`
+    : last ? `Last photo ${esc(_bodyFmtDate(last.date))}${last.weight_lbs ? ' · ' + esc(String(last.weight_lbs)) + ' lb' : ''}${last.scale_bf_pct != null ? ' · ' + last.scale_bf_pct + '% body fat' : ''}`
     : 'No photos yet — take your first one.';
   el.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
       <div class="body-title">📸 Body photo</div>
@@ -234,7 +234,7 @@ async function bodyHandleFile(input) {
     _body.toId = null;                 // re-default the pair so the new photo shows as "after"
     _body.fromId = null;
     await _bodyLoad();
-    showToast(landmarks ? '📸 Photo saved — estimating body fat…' : '📸 Photo saved (pose not detected — use Adjust to line it up)');
+    showToast(landmarks ? '📸 Photo saved' : '📸 Photo saved (pose not detected — use Adjust to line it up)');
     if (d.id) _body.detailId = null;
   } catch (e) {
     reportClientError('body_upload', e, { sizeKB: Math.round((file.size || 0) / 1024) });
@@ -246,17 +246,17 @@ async function bodyHandleFile(input) {
 }
 
 // ── Compare (before / after slider) ─────────────────────────────────────
+// Body fat comes from the Garmin scale reading on or before the photo's date.
+// (The AI visual estimate was dropped: it disagreed with the scale by about 10 points.)
 function _bodyBfText(p) {
-  if (p.est_status === 'pending') return 'estimating…';
-  if (p.est_bf_pct != null) return p.est_bf_pct + '%';
-  return '—';
+  return p.scale_bf_pct != null ? p.scale_bf_pct + '%' : '—';
 }
 
 function _bodyStatCol(label, p) {
   return `<div class="body-stat">
     <div class="body-stat-label">${label} · ${esc(_bodyFmtDate(p.date))}</div>
-    <div class="body-stat-val">${esc(_bodyBfText(p))} <span>AI body fat</span></div>
-    <div class="body-stat-meta">${p.weight_lbs ? esc(p.weight_lbs + ' lbs') : 'no weight logged'}${p.scale_bf_pct ? ' · scale ' + esc(String(p.scale_bf_pct)) + '%' : ''}</div>
+    <div class="body-stat-val">${p.weight_lbs ? esc(String(p.weight_lbs)) : '—'} <span>lb</span></div>
+    <div class="body-stat-meta">Scale body fat ${esc(_bodyBfText(p))}</div>
   </div>`;
 }
 
@@ -282,12 +282,12 @@ function _bodyCompareCardHtml(counts) {
     </div>`;
   }
 
-  const delta = (from.est_bf_pct != null && to.est_bf_pct != null) ? Math.round((to.est_bf_pct - from.est_bf_pct) * 10) / 10 : null;
+  const delta = (from.scale_bf_pct != null && to.scale_bf_pct != null) ? Math.round((to.scale_bf_pct - from.scale_bf_pct) * 10) / 10 : null;
   const wDelta = (from.weight_lbs && to.weight_lbs) ? Math.round((to.weight_lbs - from.weight_lbs) * 10) / 10 : null;
   const sign = (n) => (n > 0 ? '+' : '') + n;
   const deltaBits = [
-    delta != null ? `<b>${sign(delta)} pts</b> body fat (AI)` : null,
-    wDelta != null ? `<b>${sign(wDelta)} lbs</b>` : null,
+    wDelta != null ? `<b>${sign(wDelta)} lb</b>` : null,
+    delta != null ? `<b>${sign(delta)} pts</b> scale body fat` : null,
   ].filter(Boolean).join(' · ');
   const a = _body.draft || to.align || { zoom: 1, dx: 0, dy: 0 };
 
@@ -329,7 +329,7 @@ function _bodyCompareCardHtml(counts) {
         <button class="btn-scan" onclick="bodySaveAlign()">Save alignment</button>
       </div>
     </div>` : ''}
-    <div class="body-sub" style="margin-top:10px">AI body fat is a visual estimate, typically within 3–5 points. Use the trend, not a single number.</div>
+    <div class="body-sub" style="margin-top:10px">Weight and body fat are your Garmin scale readings on or before each photo's date.</div>
   </div>`;
 }
 
@@ -504,7 +504,6 @@ function _bodyAnalysisCardHtml() {
     bodyHtml = `<div class="body-sub">${esc(pairLabel)}${stale ? ' · not the pair selected above' : ''}</div>
       <div class="body-headline">${esc(r.headline || '')}</div>
       <div class="body-text">${esc(r.summary || '')}</div>
-      ${r.est_bf_change_pct != null ? `<div class="body-delta" style="margin-top:10px"><b>${r.est_bf_change_pct > 0 ? '+' : ''}${esc(String(r.est_bf_change_pct))} pts</b> estimated body-fat change</div>` : ''}
       <div class="body-changes">${(r.changes || []).map(c => `<div class="body-change">
         <div class="body-change-icon">${BODY_CHANGE_ICON[c.change] || '❔'}</div>
         <div><div class="body-change-area">${esc(c.area || '')} <span>${esc(c.change || '')}</span></div><div class="body-text">${esc(c.observation || '')}</div></div>
@@ -539,7 +538,7 @@ function _bodyTimelineHtml() {
     <div class="body-title">All photos · ${_body.photos.length}</div>
     <div class="body-grid">${newestFirst.map(p => `<button class="body-thumb" onclick="bodyOpenDetail('${p.id}')" aria-label="Photo from ${esc(_bodyFmtDate(p.date))}">
       <img data-body-thumb="${p.id}" alt="">
-      <span class="body-thumb-bf">${p.est_status === 'pending' ? '…' : (p.est_bf_pct != null ? p.est_bf_pct + '%' : '—')}</span>
+      <span class="body-thumb-bf">${p.weight_lbs ? esc(String(Math.round(p.weight_lbs * 10) / 10)) + ' lb' : '—'}</span>
       <span class="body-thumb-date">${esc(new Date(p.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))} · ${esc(p.pose)}</span>
     </button>`).join('')}</div>
   </div>${_body.detailId ? _bodyDetailHtml(_bodyPhoto(_body.detailId)) : ''}`;
@@ -555,22 +554,12 @@ function _bodyMountThumbs() {
 
 function _bodyDetailHtml(p) {
   if (!p) return '';
-  const e = p.est || {};
-  let estHtml;
-  if (p.est_status === 'pending') estHtml = `<div class="body-busy"><span class="body-spin"></span>Estimating body fat…</div>`;
-  else if (p.est_status === 'error' || e.error) estHtml = `<div class="body-sub" style="color:var(--amber)">Estimate failed — ${esc(e.error || 'unknown error')}.</div>
-    <button class="btn-scan" style="width:100%;margin-top:8px" onclick="bodyRetryEstimate('${p.id}')">Retry estimate</button>`;
-  else if (p.est_bf_pct == null) estHtml = `<div class="body-sub">${esc(e.notes || 'This photo could not support an estimate.')}</div>
-    <button class="btn-scan" style="width:100%;margin-top:8px" onclick="bodyRetryEstimate('${p.id}')">Retry estimate</button>`;
-  else estHtml = `<div class="body-stat-val" style="font-size:26px">${p.est_bf_pct}% <span>AI body fat</span></div>
-    <div class="body-sub">Range ${esc(String(e.range_low ?? '?'))}–${esc(String(e.range_high ?? '?'))}% · ${esc(e.confidence || 'low')} confidence${p.scale_bf_pct ? ' · scale reads ' + esc(String(p.scale_bf_pct)) + '%' : ''}</div>
-    <div class="body-text" style="margin-top:8px"><b>${esc(e.muscle_definition || '')}</b></div>
-    <div class="body-text">${esc(e.notes || '')}</div>
-    ${e.photo_tips ? `<div class="body-sub" style="margin-top:8px">💡 ${esc(e.photo_tips)}</div>` : ''}`;
+  const estHtml = `<div class="body-stat-val" style="font-size:26px">${p.weight_lbs ? esc(String(p.weight_lbs)) : '—'} <span>lb</span></div>
+    <div class="body-sub">Scale body fat ${esc(_bodyBfText(p))} · Garmin scale reading on or before this date</div>`;
   return `<div class="body-sheet-bg" onclick="if(event.target===this)bodyCloseDetail()">
     <div class="body-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div class="body-title">${esc(_bodyFmtDate(p.date))}${p.weight_lbs ? ' · ' + esc(String(p.weight_lbs)) + ' lbs' : ''}</div>
+        <div class="body-title">${esc(_bodyFmtDate(p.date))}</div>
         <button class="body-link" onclick="bodyCloseDetail()">Close</button>
       </div>
       <img id="bodyDetailImg" alt="Progress photo" style="width:100%;border-radius:14px;background:var(--surface2);min-height:200px">
@@ -585,15 +574,6 @@ function _bodyDetailHtml(p) {
 
 function bodyOpenDetail(id) { _body.detailId = id; _bodyRender(); }
 function bodyCloseDetail() { _body.detailId = null; _bodyRender(); }
-
-async function bodyRetryEstimate(id) {
-  try {
-    await _bodyApi('estimate', { id });
-    const p = _bodyPhoto(id);
-    if (p) { p.est_status = 'pending'; p.est = null; }
-  } catch (e) { showToast('⚠️ ' + e.message); }
-  _bodyRender();
-}
 
 async function bodySetPhotoPose(id, pose) {
   try {
