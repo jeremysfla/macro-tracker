@@ -209,6 +209,9 @@ PROMISE ERROR:
         <button onclick="shiftSelectedDay(1)" id="nextDayBtn" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text2);padding:2px 8px;border-radius:10px;transition:background 0.15s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='none'">›</button>
       </div>
 
+      <!-- Weight: every weigh-in from the Garmin scale and the manual log (weight.js) -->
+      <div class="card" id="weightHomeCard" style="margin-bottom:14px"></div>
+
       <!-- 4. Today's Nutrition -->
       <div class="card">
         <div class="card-label" style="color:#22c55e">Today's Nutrition</div>
@@ -417,7 +420,7 @@ PROMISE ERROR:
       </div>
 
       <!-- 8. Weekly Calorie Balance -->
-      <div class="card" id="weeklyBalanceCard">
+      <div class="card food-dependent" id="weeklyBalanceCard">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
           <div class="card-label" style="color:#8b5cf6;margin-bottom:0">📊 Weekly Calorie Balance</div>
           <div style="display:flex;align-items:center;gap:8px">
@@ -439,7 +442,7 @@ PROMISE ERROR:
   </div>
 
       <!-- 9. Weight trend -->
-      <div id="weightTrendCard" class="weight-card">
+      <div id="weightTrendCard" class="weight-card home-removed">
         <div class="weight-header">
           <div>
             <div style="font-size:11px;font-weight:700;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">Weight Trend</div>
@@ -549,7 +552,7 @@ PROMISE ERROR:
       </div>
 
       <!-- FEATURE: Today's Micronutrients -->
-      <div class="card" style="margin-bottom:14px">
+      <div class="card food-dependent" id="microsCard" style="margin-bottom:14px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
           <div class="card-label" style="color:#06b6d4;margin-bottom:0">🔬 Today's Micros</div>
           <button onclick="renderMicronutrients()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;font-family:inherit">↻ Refresh</button>
@@ -560,7 +563,7 @@ PROMISE ERROR:
       </div>
 
       <!-- FEATURE: Meal Suggestions -->
-      <div class="card" style="margin-bottom:14px">
+      <div class="card food-dependent" id="mealIdeasCard" style="margin-bottom:14px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
           <div class="card-label" style="color:#f59e0b;margin-bottom:0">🍽️ Meal Ideas</div>
           <button onclick="getMealSuggestions()" style="padding:5px 12px;background:linear-gradient(135deg,#451a03,#7c2d12);border:1px solid #f59e0b;border-radius:10px;color:#f59e0b;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">Get Ideas</button>
@@ -1646,10 +1649,11 @@ PROMISE ERROR:
   <button class="tab-btn" onclick="switchTab('claude',this)"><span class="tab-icon">🤖</span>AI</button>
 </div>
 
-<script src="/app.js?v=coach1" defer></script>
-<script src="/body.js?v=coach1" defer></script>
-<script src="/plan.js?v=coach1" defer></script>
-<script src="/coach.js?v=coach1" defer></script>
+<script src="/app.js?v=weight1" defer></script>
+<script src="/body.js?v=weight1" defer></script>
+<script src="/plan.js?v=weight1" defer></script>
+<script src="/coach.js?v=weight1" defer></script>
+<script src="/weight.js?v=weight1" defer></script>
 <!-- Recipe Builder Modal -->
 <div class="modal-overlay" id="newRecipeModal">
   <div class="modal-sheet">

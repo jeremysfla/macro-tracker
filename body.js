@@ -219,14 +219,18 @@ export async function handleBody(req, env, ctx, user, u) {
         await env.BODY_PHOTOS.put(thumbKey, b64ToBytes(b.thumb), { httpMetadata: { contentType: "image/jpeg" } });
       }
 
-      const w = await db.prepare("SELECT weight_lbs FROM weight_log WHERE user_id = ? AND date <= ? ORDER BY date DESC LIMIT 1").bind(user.id, date).first();
-      const wl = await db.prepare("SELECT weight_lbs, body_fat_pct FROM wellness WHERE user_id = ? AND date <= ? AND (weight_lbs IS NOT NULL OR body_fat_pct IS NOT NULL) ORDER BY date DESC LIMIT 1").bind(user.id, date).first();
+      // Weight on or before the photo date: whichever of the scale and the manual
+      // log is more recent (a months-old manual entry must not beat last week's scale)
+      const manualW = await db.prepare("SELECT date, weight_lbs FROM weight_log WHERE user_id = ? AND date <= ? ORDER BY date DESC LIMIT 1").bind(user.id, date).first();
+      const scaleW = await db.prepare("SELECT date, weight_lbs FROM wellness WHERE user_id = ? AND date <= ? AND weight_lbs IS NOT NULL ORDER BY date DESC LIMIT 1").bind(user.id, date).first();
+      const w = scaleW && (!manualW || scaleW.date >= manualW.date) ? scaleW : manualW;
+      const wl = await db.prepare("SELECT body_fat_pct FROM wellness WHERE user_id = ? AND date <= ? AND body_fat_pct IS NOT NULL ORDER BY date DESC LIMIT 1").bind(user.id, date).first();
       const landmarks = b.landmarks && typeof b.landmarks === "object" ? JSON.stringify(b.landmarks).slice(0, 4000) : null;
       const now = Date.now();
       await db.prepare(`INSERT INTO body_photo (user_id, id, date, pose, r2_key, thumb_key, width, height, weight_lbs, scale_bf_pct, landmarks_json, created_at, est_started_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(user.id, id, date, pose, key, thumbKey, Number(b.width) || null, Number(b.height) || null,
-          w?.weight_lbs ?? wl?.weight_lbs ?? null, wl?.body_fat_pct ?? null, landmarks, now, now).run();
+          w?.weight_lbs ?? null, wl?.body_fat_pct ?? null, landmarks, now, now).run();
       if (env.ANTHROPIC_KEY && ctx?.waitUntil) ctx.waitUntil(runEstimate(env, user.id, id, b.image));
       return json({ ok: true, id });
     }

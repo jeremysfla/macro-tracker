@@ -875,3 +875,23 @@
 .coach-table td:first-child, .coach-table th:first-child { white-space: nowrap; }
 .coach-table tr:last-child td { border-bottom: none; }
 .coach-thinking { color: #64748b; font-style: italic; }
+
+/* ── Home weight card (weight.js) ── */
+.wt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wt-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 10px; }
+.wt-stat { background: var(--surface2); border-radius: 12px; padding: 9px 10px; min-width: 0; }
+.wt-stat-label { font-size: 10.5px; font-weight: 600; color: var(--text2); }
+.wt-stat-val { font-size: 20px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
+.wt-stat-val span { font-size: 11px; font-weight: 600; color: var(--text2); }
+.wt-stat-sub { font-size: 10.5px; color: var(--text2); margin-top: 1px; }
+.wt-chart { display: block; width: 100%; height: auto; margin: 2px 0 8px; }
+.wt-line { fill: none; stroke: var(--green); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wt-dot { fill: var(--text2); opacity: 0.55; }
+.wt-now { fill: var(--green); stroke: var(--surface); stroke-width: 1.5; }
+.wt-goal { stroke: var(--blue); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.8; }
+.wt-label { font-size: 8.5px; fill: var(--text2); font-family: inherit; }
+.wt-line-text { font-size: 12.5px; line-height: 1.5; color: var(--text2); margin-top: 3px; }
+.wt-line-text b { color: var(--text); font-variant-numeric: tabular-nums; }
+.wt-nudge { font-size: 12.5px; line-height: 1.45; color: var(--text); background: var(--amber-soft); border: 1px solid var(--amber); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+/* Cards that need food logs step aside after a week with none (weight.js) */
+body.no-recent-food .food-dependent { display: none !important; }

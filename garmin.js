@@ -335,6 +335,25 @@ export async function handleGarmin(req, env, ctx, user, u, hooks = {}) {
       return json(await buildTrainingAnalysis(env, user, end, days));
     }
 
+    // Weight history for the home weight card: scale weigh-ins from Garmin plus any
+    // logged by hand (the scale wins on a shared date), with the goal plan
+    if (u.pathname === "/api/garmin/weight" && req.method === "GET") {
+      const asked = u.searchParams.get("date") || "";
+      const end = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : new Date().toISOString().slice(0, 10);
+      const days = Math.min(365, Math.max(30, parseInt(u.searchParams.get("days") || "120", 10) || 120));
+      const start = addDays(end, -(days - 1));
+      const [scale, manual] = await Promise.all([
+        env.DB.prepare("SELECT date, weight_lbs, body_fat_pct, muscle_mass_lbs FROM wellness WHERE user_id = ? AND weight_lbs IS NOT NULL AND date BETWEEN ? AND ? ORDER BY date").bind(user.id, start, end).all(),
+        env.DB.prepare("SELECT date, weight_lbs FROM weight_log WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY date").bind(user.id, start, end).all().catch(() => ({ results: [] })),
+      ]);
+      const byDate = {};
+      for (const r of manual.results || []) byDate[r.date] = { date: r.date, weight: r.weight_lbs, source: "manual" };
+      for (const r of scale.results || []) byDate[r.date] = { date: r.date, weight: r.weight_lbs, body_fat: r.body_fat_pct, muscle: r.muscle_mass_lbs, source: "scale" };
+      const points = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+      const plan = await computeGoalPlan(env, user, end).catch(() => ({ active: false }));
+      return json({ ok: true, date: end, points, plan });
+    }
+
     if (u.pathname === "/api/garmin/plan" && req.method === "GET") {
       const date = /^\d{4}-\d{2}-\d{2}$/.test(u.searchParams.get("date") || "") ? u.searchParams.get("date") : new Date().toISOString().slice(0, 10);
       return json(await applyGoalPlanToProfile(env, user, date));

@@ -229,6 +229,7 @@ async function bodyHandleFile(input) {
 
     setBusy('Uploading…');
     const d = await _bodyApi('photo', { image, thumb, date, pose, width: canvas.width, height: canvas.height, landmarks });
+    try { logInteraction('body_photo', pose); } catch (_) {}
     _body.pose = pose;
     _body.toId = null;                 // re-default the pair so the new photo shows as "after"
     _body.fromId = null;
@@ -521,6 +522,7 @@ async function bodyAnalyze() {
   if (!_body.fromId || !_body.toId) return;
   try {
     const d = await _bodyApi('analyze', { from_id: _body.fromId, to_id: _body.toId });
+    try { logInteraction('body_analysis', ''); } catch (_) {}
     _body.analysis = { id: d.id, from_id: _body.fromId, to_id: _body.toId, status: 'running', created_at: Date.now(), result: null };
   } catch (e) {
     reportClientError('body_analyze', e, {});

@@ -1,6 +1,6 @@
 
 
-const BUILD_ID = 'coach-2026-12-06-1';
+const BUILD_ID = 'weight-2026-12-27-1';
 const _SO = (schema) => ({ format: { type: 'json_schema', schema } });
 const SCHEMA_VOICE = { type:'object', additionalProperties:false, required:['entries'], properties:{
   entries:{ type:'array', items:{ type:'object', additionalProperties:false,
@@ -2585,7 +2585,7 @@ function switchTab(name, btn) {
   document.getElementById('page-'+name).classList.add('active');
   if (btn) btn.classList.add('active');
   logInteraction('tab_visit', name);
-  if (name === 'today') { safeCall(renderBodyHomeCard, 'renderBodyHomeCard'); if (typeof refreshGoalPlan === 'function') refreshGoalPlan(); selectedDateKey = todayKey(); updateDateNavBar(); scheduleRender(renderRings); renderWeekStrip(); renderStreakCard(); renderEventCountdowns(); renderQuickRecs(); renderUsualFoods(); safeCall(renderFavChips, 'renderFavChips'); safeCall(renderReadinessCard, 'renderReadinessCard'); safeCall(renderTodayTrendsStrip, 'renderTodayTrendsStrip'); renderWorkoutNutritionBanner(); renderFuelingBanner(); scheduleRender(renderFoodLog); scheduleRender(renderProteinPace); renderWeightTrend(); checkCopyYesterday(); scheduleRender(renderWeeklyBalance); renderWater(); renderSleepCard(); updateCheckinSummaryCard(); }
+  if (name === 'today') { if (typeof renderWeightHomeCard === 'function') { renderWeightHomeCard(); applyFoodCardVisibility(); } safeCall(renderBodyHomeCard, 'renderBodyHomeCard'); if (typeof refreshGoalPlan === 'function') refreshGoalPlan(); selectedDateKey = todayKey(); updateDateNavBar(); scheduleRender(renderRings); renderWeekStrip(); renderStreakCard(); renderEventCountdowns(); renderQuickRecs(); renderUsualFoods(); safeCall(renderFavChips, 'renderFavChips'); safeCall(renderReadinessCard, 'renderReadinessCard'); safeCall(renderTodayTrendsStrip, 'renderTodayTrendsStrip'); renderWorkoutNutritionBanner(); renderFuelingBanner(); scheduleRender(renderFoodLog); scheduleRender(renderProteinPace); renderWeightTrend(); checkCopyYesterday(); scheduleRender(renderWeeklyBalance); renderWater(); renderSleepCard(); updateCheckinSummaryCard(); }
   stopWorkoutTimer(); skipRestTimer();  // workout tab removed; timers are legacy no-ops
   if (name === 'program') { renderProgramPage(); renderEventList(); }
   if (name === 'history') { renderBloodWorkPage(); }
@@ -2649,6 +2649,7 @@ function addFoodEntry(food) {
   entries.push(entry);
   setFoodEntries(entries);
   logInteraction('food_logged', food.name);
+  if (typeof applyFoodCardVisibility === 'function') applyFoodCardVisibility();   // food-only cards come back
   try { scheduleCheckinSync(3000); } catch(_) {}
   scheduleRender(renderRings);
   scheduleRender(renderFoodLog);
@@ -5906,6 +5907,7 @@ function saveWeight() {
   log[todayKey()] = val;
   setStorage('weightLog', log);
   logInteraction('weight_logged', val);
+  if (typeof renderWeightHomeCard === 'function') setTimeout(renderWeightHomeCard, 4000);   // after the log syncs
   document.getElementById('weightModal').classList.remove('open');
   renderWeightTrend();
   checkAdaptiveMacros();
@@ -11125,7 +11127,15 @@ function maybeSendUsageReport() {
     }
     const hours = {};
     for (const e of log) hours[e.hour] = (hours[e.hour] || 0) + 1;
+    // The 500-event buffer can span months; the last 30 days say what is used now
+    const cutoff = Date.now() - 30 * 86400000, recent = {};
+    for (const e of log) {
+      if (e.ts < cutoff) continue;
+      const k = e.type + (e.type === 'tab_visit' ? ':' + e.detail : '');
+      recent[k] = (recent[k] || 0) + 1;
+    }
     reportClientError('usage_report', new Error('ok'), {
+      recent_30d: recent,
       events: log.length,
       span_days: [...new Set(log.map(e => e.date))].length,
       counts: Object.fromEntries(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 20)),
@@ -11276,6 +11286,7 @@ async function sendClaudeMessage() {
   input.value = '';
   input.style.height = 'auto';
 
+  logInteraction('ai_message', '');
   // Add user message
   appendClaudeMessage('user', msg);
   claudeHistory.push({ role: 'user', content: msg });
